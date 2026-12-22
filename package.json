@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
-    "bcryptjs": "^2.4.3",
+    "bcryptjs": "^3.0.3",
     "jose": "^6.3.1"
   }
 }
