@@ -1,7 +1,7 @@
 import { test, expect, downloadText, loginAs, selectWithOption } from './fixtures.js'
 import { createClass, createExam, createStudent, newTeacher, scenario, answers, uid } from '../helpers.js'
 
-// Saving a new key recalculates saved scores one by one: locally that save alone takes about 2 seconds
+// Saving a new key recalculates saved scores in the same request; allow for a slow local database
 const REGRADED = { timeout: 15_000 }
 
 test('dashboard counts and recent exams come from the API', async ({ page, request }) => {

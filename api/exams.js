@@ -1,6 +1,6 @@
 import { readJson } from '../lib/body.js'
 import { requireAuth } from '../lib/middleware.js'
-import { query } from '../lib/db.js'
+import { query, transaction } from '../lib/db.js'
 import { getPagination } from '../lib/pagination.js'
 import { withPagination } from '../lib/pagination-response.js'
 import { json, error } from '../lib/response.js'
@@ -265,32 +265,53 @@ async function handler(req) {
     }
 
     const normalizedKey = answer_key ? normalizeAnswerKey(answer_key) : existing.answer_key
+    const newWeights = weights || existing.weights
 
-    await query(
-      `UPDATE exams
-       SET title = $1, subject = $2, exam_date = $3, answer_key = $4, weights = $5, updated_at = NOW()
-       WHERE id = $6`,
+    const statements = [
       [
-        title || existing.title,
-        subject || existing.subject,
-        exam_date || existing.exam_date,
-        JSON.stringify(normalizedKey),
-        JSON.stringify(weights || existing.weights),
-        id
+        `UPDATE exams
+         SET title = $1, subject = $2, exam_date = $3, answer_key = $4, weights = $5, updated_at = NOW()
+         WHERE id = $6`,
+        [
+          title || existing.title,
+          subject || existing.subject,
+          exam_date || existing.exam_date,
+          JSON.stringify(normalizedKey),
+          JSON.stringify(newWeights),
+          id
+        ]
       ]
-    )
+    ]
 
-    // Key or scoring rules changed: recalculate saved scores from the stored student answers
+    // Key or scoring rules changed: recalculate saved scores from the stored student answers.
+    // All rows go in one statement, committed together with the exam, so a full class costs
+    // one round trip and a failure leaves both the key and the scores as they were.
     let regraded = 0
     if (answer_key || weights) {
       const saved = await query('SELECT id, answers FROM results WHERE exam_id = $1', [id])
-      for (const row of saved) {
-        const answers = typeof row.answers === 'string' ? JSON.parse(row.answers) : row.answers
-        const { score, grade, detail } = scoreAnswers(answers, normalizedKey, weights || existing.weights)
-        await query('UPDATE results SET score = $1, grade = $2, detail = $3 WHERE id = $4', [score, grade, JSON.stringify(detail), row.id])
-        regraded++
+      if (saved.length) {
+        const rescored = saved.map((row) => {
+          const answers = typeof row.answers === 'string' ? JSON.parse(row.answers) : row.answers
+          return { id: row.id, ...scoreAnswers(answers, normalizedKey, newWeights) }
+        })
+        statements.push([
+          `UPDATE results AS r
+           SET score = v.score, grade = v.grade, detail = v.detail
+           FROM unnest($1::int[], $2::numeric[], $3::varchar[], $4::jsonb[]) AS v(id, score, grade, detail)
+           WHERE r.id = v.id AND r.exam_id = $5`,
+          [
+            rescored.map((r) => r.id),
+            rescored.map((r) => r.score),
+            rescored.map((r) => r.grade),
+            rescored.map((r) => JSON.stringify(r.detail)),
+            id
+          ]
+        ])
       }
+      regraded = saved.length
     }
+
+    await transaction(statements)
 
     return json({ ...(await getExam(id, user.id)), regraded })
   }

@@ -306,6 +306,42 @@ test.describe('exams', () => {
     expect(saved.grade).toBe('C')
   })
 
+  test('recalculating saved scores costs the same database round trips for 1 or 6 students (#17)', async ({ request }) => {
+    const { api } = await newTeacher(request)
+    const klass = await createClass(api)
+    const students = []
+    for (let i = 0; i < 6; i++) students.push(await createStudent(api, klass.id))
+    const one = await createExam(api, klass.id)
+    const six = await createExam(api, klass.id)
+
+    // Sheets graded under STANDARD_KEY, then rescored under newKey (PG EDCBA, B/S SB, MJ BA), weights 70/20/10
+    const sheets = [
+      { sheet: { pg: answers('ABCDE'), bs: answers('BS'), mj: answers('AB') }, score: 14, grade: 'E' }, // PG 1/5 x 70
+      { sheet: { pg: answers('EDCBA'), bs: answers('SB'), mj: answers('BA') }, score: 100, grade: 'A' },
+      { sheet: { pg: answers('EDCBB'), bs: answers('SB'), mj: answers('BA') }, score: 86, grade: 'B' } // 56 + 20 + 10
+    ]
+    await api.post('/grade', { exam_id: one.id, student_id: students[0].id, answers: sheets[0].sheet })
+    for (const [i, student] of students.entries()) {
+      const graded = await api.post('/grade', { exam_id: six.id, student_id: student.id, answers: sheets[i % 3].sheet })
+      expect(graded.status).toBe(200)
+    }
+
+    const newKey = { pg: answers('EDCBA').map(({ no, jawaban }) => ({ no, answer: jawaban })), bs: [{ no: 1, answer: 'S' }, { no: 2, answer: 'B' }], mj: [{ no: 1, answer: 'B' }, { no: 2, answer: 'A' }] }
+    const rekeyOne = await api.put(`/exams/${one.id}`, { answer_key: newKey })
+    const rekeySix = await api.put(`/exams/${six.id}`, { answer_key: newKey })
+    expect(rekeyOne.body.regraded).toBe(1)
+    expect(rekeySix.body.regraded).toBe(6)
+    // One query per student made saving a key slow for a full class
+    expect(Number(rekeySix.headers['x-e2e-db-round-trips'])).toBe(Number(rekeyOne.headers['x-e2e-db-round-trips']))
+
+    const saved = (await api.get(`/exams/${six.id}/results?per_page=50`)).body.data
+    expect(saved).toHaveLength(6)
+    for (const [i, student] of students.entries()) {
+      const row = saved.find((r) => r.student_id === student.id)
+      expect({ score: Number(row.score), grade: row.grade }).toEqual({ score: sheets[i % 3].score, grade: sheets[i % 3].grade })
+    }
+  })
+
   test('editing only the title does not touch saved scores', async ({ request }) => {
     const { api, student, exam } = await scenario(request)
     await api.post('/grade', { exam_id: exam.id, student_id: student.id, answers: { pg: answers('ABCDE') } })
