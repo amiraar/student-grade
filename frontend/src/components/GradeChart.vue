@@ -1,11 +1,14 @@
 <script setup>
 import { computed } from 'vue'
 import { VisAxis, VisGroupedBar, VisXYContainer } from '@unovis/vue'
+import { useReducedMotion } from 'motion-v'
 import { ChartContainer, ChartCrosshair, ChartTooltip, ChartTooltipContent, componentToString } from '@/components/ui/chart'
 
 // counts: [{ grade: 'A', count: 1 }, ...] for A to E, from gradeCounts()
+// total: how many results were counted, so saved results without an A to E grade are told apart from none
 const props = defineProps({
-  counts: { type: Array, required: true }
+  counts: { type: Array, required: true },
+  total: { type: Number, required: true }
 })
 
 const chartConfig = {
@@ -17,8 +20,8 @@ const label = computed(() => `Sebaran grade: ${props.counts.map((item) => `${ite
 const positions = computed(() => props.counts.map((_, i) => i))
 const highest = computed(() => Math.max(...props.counts.map((item) => item.count)))
 
-// Bars appear without movement for people who asked their system for less motion
-const reduceMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+// Bars appear without movement for people who asked their system for less motion (same source as the page motion)
+const reduceMotion = useReducedMotion()
 
 const tooltip = componentToString(chartConfig, ChartTooltipContent, {
   labelFormatter: (i) => `Grade ${props.counts[i]?.grade ?? ''}`,
@@ -38,5 +41,6 @@ const tooltip = componentToString(chartConfig, ChartTooltipContent, {
       </VisXYContainer>
     </ChartContainer>
   </div>
+  <p v-else-if="total > 0" class="text-sm text-slate-500">Tidak ada hasil dengan grade A–E untuk digambar.</p>
   <p v-else class="text-sm text-slate-500">Belum ada siswa yang dinilai.</p>
 </template>
