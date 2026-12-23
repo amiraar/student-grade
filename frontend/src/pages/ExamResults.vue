@@ -25,6 +25,8 @@ const grade = ref('')
 const error = ref('')
 const ungraded = ref([]) // students of the class without a score for this exam
 const allResults = ref(null) // every saved result of the exam, unfiltered, for the chart; null while loading
+// Kept as one array between renders: the chart redraws whenever it is handed a new one
+const counts = computed(() => (allResults.value ? gradeCounts(allResults.value) : null))
 
 const load = async () => {
   const isNewest = trackLoad()
@@ -120,8 +122,8 @@ onMounted(() => {
       </div>
       <div class="mt-6">
         <!-- Until the results arrive the chart area keeps its height and says nothing about grades -->
-        <div v-if="allResults === null" role="status" aria-label="Memuat sebaran grade" class="h-56"></div>
-        <GradeChart v-else :counts="gradeCounts(allResults)" />
+        <div v-if="counts === null" role="status" aria-label="Memuat sebaran grade" class="h-56"></div>
+        <GradeChart v-else :counts="counts" />
       </div>
       <div class="mt-6 space-y-3">
         <!-- Rows appear one after another; the delay stops growing after the tenth -->
