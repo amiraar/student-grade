@@ -1,10 +1,14 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import ListPager from '../components/ListPager.vue'
 import api, { downloadFile, errorMessage } from '../lib/api.js'
+import { gradeCounts } from '../lib/gradeCounts.js'
 import { latestRequest } from '../lib/latest.js'
 import { GRADE_RULES_TEXT } from '../../../lib/scoring.js'
+
+// The chart library is large: only this page downloads it
+const GradeChart = defineAsyncComponent(() => import('../components/GradeChart.vue'))
 
 const trackLoad = latestRequest()
 const route = useRoute()
@@ -17,6 +21,7 @@ const search = ref('')
 const grade = ref('')
 const error = ref('')
 const ungraded = ref([]) // students of the class without a score for this exam
+const allResults = ref([]) // every saved result of the exam, unfiltered, for the chart
 
 const load = async () => {
   const isNewest = trackLoad()
@@ -51,6 +56,7 @@ const loadExam = async () => {
     api.get('/students', { params: { class_id: examRes.data.class_id, per_page: 200, sort: 'name', order: 'asc' } }),
     api.get(`/exams/${examId}/results`, { params: { per_page: 200 } })
   ])
+  allResults.value = allResultsRes.data.data
   const graded = new Set(allResultsRes.data.data.map((result) => result.student_id))
   ungraded.value = studentsRes.data.data.filter((student) => !graded.has(student.id))
 }
@@ -108,6 +114,9 @@ onMounted(() => {
           <option value="D">D</option>
           <option value="E">E</option>
         </select>
+      </div>
+      <div class="mt-6">
+        <GradeChart :counts="gradeCounts(allResults)" />
       </div>
       <div class="mt-6 space-y-3">
         <RouterLink
