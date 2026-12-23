@@ -116,3 +116,31 @@ test('while the results load the chart area waits instead of saying nobody is gr
   await expect(page.getByRole('img', { name: CHART })).toBeVisible()
   await expect(page.getByRole('status', { name: 'Memuat sebaran grade' })).toHaveCount(0)
 })
+
+test('typing in the search leaves the drawn chart untouched', async ({ page, request }) => {
+  const { exam, token } = await gradedExam(request)
+  await loginAs(page, token)
+  await page.goto(`/exams/${exam.id}/results`)
+  await expect(page.getByRole('img', { name: CHART })).toBeVisible()
+  // B is twice A all through the grow-in, so wait for the bars to stop moving: same heights on two reads, no transition running
+  let previous = ''
+  await expect.poll(async () => {
+    const heights = JSON.stringify(await barHeights(page))
+    const animating = await page.locator('[role="img"] svg [animating]').count()
+    const settled = heights === previous && animating === 0 && JSON.parse(heights)[0] > 0
+    previous = heights
+    return settled
+  }, { intervals: [250] }).toBe(true)
+
+  // Record every change to the chart's SVG from here on
+  await page.evaluate(() => {
+    window.chartChanges = 0
+    new MutationObserver((records) => { window.chartChanges += records.length })
+      .observe(document.querySelector('[role="img"] svg'), { subtree: true, attributes: true, childList: true, characterData: true })
+  })
+  await page.getByPlaceholder('Cari siswa').pressSequentially('Ayu')
+  await expect(page.getByText('Bima Baik')).toBeHidden()
+  // Give a redraw time to start: Unovis renders on the next frame and bars move for 600 ms
+  await page.waitForTimeout(1000)
+  expect(await page.evaluate(() => window.chartChanges)).toBe(0)
+})
