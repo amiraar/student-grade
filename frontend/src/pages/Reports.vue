@@ -1,4 +1,5 @@
 <script setup>
+import PageEnter from '../components/PageEnter.vue'
 import { onMounted, ref } from 'vue'
 import api, { downloadFile, errorMessage } from '../lib/api.js'
 
@@ -30,7 +31,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="space-y-6 fade-in">
+  <PageEnter class="space-y-6">
     <section class="card p-4 md:p-8">
       <h1 class="section-title mb-4">Laporan</h1>
       <div class="grid gap-3 md:grid-cols-3">
@@ -48,5 +49,5 @@ onMounted(load)
       <button class="btn mt-4" @click="exportCsv">Unduh Laporan CSV</button>
       <p v-if="error" class="mt-2 text-sm text-red-600">{{ error }}</p>
     </section>
-  </div>
+  </PageEnter>
 </template>

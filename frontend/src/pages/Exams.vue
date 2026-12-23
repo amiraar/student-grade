@@ -1,4 +1,5 @@
 <script setup>
+import PageEnter from '../components/PageEnter.vue'
 import { computed, onMounted, ref } from 'vue'
 import AnswerKeyFields from '../components/AnswerKeyFields.vue'
 import ListPager from '../components/ListPager.vue'
@@ -109,7 +110,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="space-y-6 fade-in">
+  <PageEnter class="space-y-6">
     <section class="card p-4 md:p-8">
       <div class="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h1 class="section-title">Ujian</h1>
@@ -169,5 +170,5 @@ onMounted(load)
         <RouterLink :to="`/grade?exam=${savedExamId}`" class="btn-ghost">Mulai koreksi</RouterLink>
       </div>
     </section>
-  </div>
+  </PageEnter>
 </template>

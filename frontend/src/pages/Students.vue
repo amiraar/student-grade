@@ -1,4 +1,5 @@
 <script setup>
+import PageEnter from '../components/PageEnter.vue'
 import { onMounted, ref } from 'vue'
 import ListPager from '../components/ListPager.vue'
 import api, { errorMessage } from '../lib/api.js'
@@ -111,7 +112,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="space-y-6 fade-in">
+  <PageEnter class="space-y-6">
     <section class="card p-4 md:p-8">
       <div class="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h1 class="section-title">Data Siswa</h1>
@@ -182,5 +183,5 @@ onMounted(load)
         <p v-if="importMessage.text" class="text-sm" :class="importMessage.type === 'error' ? 'text-red-600' : 'text-emerald-700'">{{ importMessage.text }}</p>
       </div>
     </section>
-  </div>
+  </PageEnter>
 </template>

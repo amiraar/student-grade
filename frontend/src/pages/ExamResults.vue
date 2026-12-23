@@ -1,11 +1,18 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { m, useReducedMotion } from 'motion-v'
+import PageEnter from '../components/PageEnter.vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import ListPager from '../components/ListPager.vue'
 import api, { downloadFile, errorMessage } from '../lib/api.js'
+import { gradeCounts } from '../lib/gradeCounts.js'
 import { latestRequest } from '../lib/latest.js'
 import { GRADE_RULES_TEXT } from '../../../lib/scoring.js'
 
+// The chart library is large: only this page downloads it
+const GradeChart = defineAsyncComponent(() => import('../components/GradeChart.vue'))
+
+const reduceMotion = useReducedMotion()
 const trackLoad = latestRequest()
 const route = useRoute()
 const examId = route.params.id
@@ -17,6 +24,7 @@ const search = ref('')
 const grade = ref('')
 const error = ref('')
 const ungraded = ref([]) // students of the class without a score for this exam
+const allResults = ref(null) // every saved result of the exam, unfiltered, for the chart; null while loading
 
 const load = async () => {
   const isNewest = trackLoad()
@@ -51,6 +59,7 @@ const loadExam = async () => {
     api.get('/students', { params: { class_id: examRes.data.class_id, per_page: 200, sort: 'name', order: 'asc' } }),
     api.get(`/exams/${examId}/results`, { params: { per_page: 200 } })
   ])
+  allResults.value = allResultsRes.data.data
   const graded = new Set(allResultsRes.data.data.map((result) => result.student_id))
   ungraded.value = studentsRes.data.data.filter((student) => !graded.has(student.id))
 }
@@ -84,7 +93,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-6 fade-in">
+  <PageEnter class="space-y-6">
     <section class="card p-4 md:p-8">
       <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
@@ -109,16 +118,28 @@ onMounted(() => {
           <option value="E">E</option>
         </select>
       </div>
+      <div class="mt-6">
+        <!-- Until the results arrive the chart area keeps its height and says nothing about grades -->
+        <div v-if="allResults === null" role="status" aria-label="Memuat sebaran grade" class="h-56"></div>
+        <GradeChart v-else :counts="gradeCounts(allResults)" />
+      </div>
       <div class="mt-6 space-y-3">
-        <RouterLink
-          v-for="result in results"
+        <!-- Rows appear one after another; the delay stops growing after the tenth -->
+        <m.div
+          v-for="(result, index) in results"
           :key="result.id"
-          :to="`/grade?exam=${examId}&student=${result.student_id}`"
-          class="block rounded-2xl border border-slate-100 bg-white p-4 hover:border-amber-200"
+          :initial="{ opacity: 0, y: reduceMotion ? 0 : 6 }"
+          :animate="{ opacity: 1, y: 0 }"
+          :transition="{ delay: Math.min(index, 10) * 0.04 }"
         >
-          <p class="font-semibold text-slate-900">{{ result.student_name }}</p>
-          <p class="text-sm text-slate-600">Nilai {{ Number(result.score) }} · Grade {{ result.grade }} · {{ sectionText(result.detail) }}</p>
-        </RouterLink>
+          <RouterLink
+            :to="`/grade?exam=${examId}&student=${result.student_id}`"
+            class="block rounded-2xl border border-slate-100 bg-white p-4 hover:border-amber-200"
+          >
+            <p class="font-semibold text-slate-900">{{ result.student_name }}</p>
+            <p class="text-sm text-slate-600">Nilai {{ Number(result.score) }} · Grade {{ result.grade }} · {{ sectionText(result.detail) }}</p>
+          </RouterLink>
+        </m.div>
         <p v-if="!results.length" class="text-sm text-slate-500">Belum ada hasil.</p>
       </div>
       <ListPager :meta="meta" @go="goToPage" />
@@ -137,5 +158,5 @@ onMounted(() => {
         </div>
       </div>
     </section>
-  </div>
+  </PageEnter>
 </template>

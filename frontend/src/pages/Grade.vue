@@ -1,4 +1,5 @@
 <script setup>
+import PageEnter from '../components/PageEnter.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import api, { errorMessage as getError } from '../lib/api.js'
@@ -376,7 +377,7 @@ function nextStudent() {
 </script>
 
 <template>
-  <div class="space-y-6 fade-in">
+  <PageEnter class="space-y-6">
     <section class="card p-4 md:p-8">
       <h1 class="section-title mb-4">Koreksi Lembar Jawaban</h1>
       <p v-if="classesLoaded && !classes.length" class="mb-3 text-sm text-amber-700">
@@ -508,5 +509,5 @@ function nextStudent() {
         </div>
       </div>
     </section>
-  </div>
+  </PageEnter>
 </template>

@@ -1,4 +1,5 @@
 <script setup>
+import PageEnter from '../components/PageEnter.vue'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
@@ -22,7 +23,7 @@ const submit = async () => {
 
 <template>
   <div class="mx-auto grid max-w-4xl gap-6 md:grid-cols-2">
-    <section class="card p-6 md:p-8 fade-in">
+    <PageEnter as="section" class="card p-6 md:p-8">
       <p class="tag mb-3">Login Guru</p>
       <h1 class="section-title mb-3">Masuk untuk mulai koreksi</h1>
       <p class="text-sm text-slate-600">Gunakan akun guru untuk mengelola kelas, ujian, dan nilai.</p>
@@ -36,14 +37,14 @@ const submit = async () => {
           <RouterLink to="/register" class="font-semibold text-amber-700">Daftar di sini</RouterLink>
         </p>
       </div>
-    </section>
-    <section class="card p-6 md:p-8 fade-in">
+    </PageEnter>
+    <PageEnter as="section" class="card p-6 md:p-8">
       <h2 class="text-xl font-semibold mb-4">Apa yang bisa dilakukan?</h2>
       <ul class="space-y-3 text-sm text-slate-600">
         <li>Kelola kelas, siswa, dan ujian dari satu dashboard.</li>
         <li>Koreksi lembar jawaban otomatis via Gemini Vision.</li>
         <li>Unduh laporan CSV untuk kebutuhan administrasi.</li>
       </ul>
-    </section>
+    </PageEnter>
   </div>
 </template>

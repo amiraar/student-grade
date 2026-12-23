@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { LazyMotion, MotionConfig, domAnimation } from 'motion-v'
 import { useRoute, RouterLink, RouterView } from 'vue-router'
 import { useAuthStore } from './stores/auth.js'
 
@@ -18,6 +19,10 @@ const links = [
 </script>
 
 <template>
+  <!-- reducedMotion="user": no movement for people who ask their system for less motion -->
+  <MotionConfig reduced-motion="user">
+  <!-- Only the animation features the app uses, to keep every page lighter -->
+  <LazyMotion :features="domAnimation">
   <!-- Print page: no app chrome -->
   <RouterView v-if="route.meta.bare" />
   <div v-else class="min-h-screen bg-ambient text-slate-900">
@@ -51,4 +56,6 @@ const links = [
       <RouterView />
     </main>
   </div>
+  </LazyMotion>
+  </MotionConfig>
 </template>
