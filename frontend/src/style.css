@@ -7,6 +7,12 @@
   --color-paper: #f7f3ea;
   /* amber-700: white text on it reaches 4.73:1, above the 4.5:1 WCAG AA asks for */
   --color-accent: #b45309;
+  /* Names the vendored shadcn-vue chart files use (components/ui/chart), mapped to the app's slate greys */
+  --color-background: #ffffff;
+  --color-foreground: #0f172a; /* slate-900 */
+  --color-muted: #f1f5f9; /* slate-100 */
+  --color-muted-foreground: #475569; /* slate-600: 7.6:1 on white, 6.8:1 on the paper background */
+  --color-border: #e2e8f0; /* slate-200 */
 }
 
 @layer base {

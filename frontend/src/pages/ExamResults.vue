@@ -1,7 +1,7 @@
 <script setup>
 import { m, useReducedMotion } from 'motion-v'
 import PageEnter from '../components/PageEnter.vue'
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, h, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import ListPager from '../components/ListPager.vue'
 import api, { downloadFile, errorMessage } from '../lib/api.js'
@@ -9,8 +9,12 @@ import { gradeCounts } from '../lib/gradeCounts.js'
 import { latestRequest } from '../lib/latest.js'
 import { GRADE_RULES_TEXT } from '../../../lib/scoring.js'
 
-// The chart library is large: only this page downloads it
-const GradeChart = defineAsyncComponent(() => import('../components/GradeChart.vue'))
+// The chart library is large: only this page downloads it. If the download fails (say a tab left
+// open across a redeploy, whose old file names are gone), the area says so instead of staying blank.
+const GradeChart = defineAsyncComponent({
+  loader: () => import('../components/GradeChart.vue'),
+  errorComponent: { render: () => h('p', { class: 'text-sm text-slate-500' }, 'Grafik tidak bisa dimuat. Muat ulang halaman untuk mencoba lagi.') }
+})
 
 const reduceMotion = useReducedMotion()
 const trackLoad = latestRequest()
@@ -123,7 +127,7 @@ onMounted(() => {
       <div class="mt-6">
         <!-- Until the results arrive the chart area keeps its height and says nothing about grades -->
         <div v-if="counts === null" role="status" aria-label="Memuat sebaran grade" class="h-56"></div>
-        <GradeChart v-else :counts="counts" />
+        <GradeChart v-else :counts="counts" :total="allResults.length" />
       </div>
       <div class="mt-6 space-y-3">
         <!-- Rows appear one after another; the delay stops growing after the tenth -->

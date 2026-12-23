@@ -144,3 +144,57 @@ test('typing in the search leaves the drawn chart untouched', async ({ page, req
   await page.waitForTimeout(1000)
   expect(await page.evaluate(() => window.chartChanges)).toBe(0)
 })
+
+test('with reduced motion the bars are drawn at full height at once', async ({ page, request }) => {
+  const { exam, token } = await gradedExam(request)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await loginAs(page, token)
+  await page.goto(`/exams/${exam.id}/results`)
+  await expect(page.getByRole('img', { name: CHART })).toBeVisible()
+  await expect.poll(async () => (await barHeights(page)).length).toBe(5)
+  const first = await barHeights(page)
+  await page.waitForTimeout(1000)
+  expect(await barHeights(page)).toEqual(first)
+  expect(first[0]).toBeGreaterThan(0)
+})
+
+test('axis labels use the app palette instead of the chart library default', async ({ page, request }) => {
+  const { exam, token } = await gradedExam(request)
+  await loginAs(page, token)
+  await page.goto(`/exams/${exam.id}/results`)
+  await expect(page.getByRole('img', { name: CHART })).toBeVisible()
+  const tick = page.locator('[role="img"] svg .tick text').first()
+  await expect(tick).toBeAttached()
+  // slate-600, the muted text colour the rest of the app uses
+  await expect(tick).toHaveCSS('fill', 'rgb(71, 85, 105)')
+})
+
+test('results whose grades are all outside A to E say so instead of saying nobody is graded', async ({ page, request }) => {
+  const { exam, token } = await gradedExam(request)
+  // Bad data from outside the app: every saved grade is 'Z'
+  await page.route('**/api/exams/*/results?*', async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    await route.fulfill({ response, json: { ...body, data: body.data.map((result) => ({ ...result, grade: 'Z' })) } })
+  })
+  await loginAs(page, token)
+  await page.goto(`/exams/${exam.id}/results`)
+  await expect(page.getByText('Tidak ada hasil dengan grade A–E untuk digambar.')).toBeVisible()
+  await expect(page.getByText('Belum ada siswa yang dinilai.')).toHaveCount(0)
+  await expect(page.getByRole('img', { name: /Sebaran grade/ })).toHaveCount(0)
+})
+
+test.describe('when the chart file cannot be downloaded', () => {
+  // The aborted download and Vue's report of it are the errors this test provokes. One pattern only:
+  // test.use reads a two-item array whose second item is an object (a RegExp is one) as [value, options]
+  test.use({ allowedErrors: [/Failed to load resource|Failed to fetch dynamically imported module|GradeChart/] })
+
+  test('the chart area says so instead of staying blank', async ({ page, request }) => {
+    const { exam, token } = await gradedExam(request)
+    await page.route('**/assets/GradeChart-*.js', (route) => route.abort())
+    await loginAs(page, token)
+    await page.goto(`/exams/${exam.id}/results`)
+    await expect(page.getByText('Ayu Sempurna')).toBeVisible()
+    await expect(page.getByText('Grafik tidak bisa dimuat. Muat ulang halaman untuk mencoba lagi.')).toBeVisible()
+  })
+})
