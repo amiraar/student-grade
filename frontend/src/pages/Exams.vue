@@ -1,5 +1,6 @@
 <script setup>
 import PageEnter from '../components/PageEnter.vue'
+import LoadError from '../components/LoadError.vue'
 import { computed, onMounted, ref } from 'vue'
 import AnswerKeyFields from '../components/AnswerKeyFields.vue'
 import ListPager from '../components/ListPager.vue'
@@ -12,6 +13,7 @@ const trackLoad = latestRequest()
 const exams = ref([])
 const classes = ref([])
 const loaded = ref(false)
+const loadError = ref('')
 const meta = ref({})
 const page = ref(1)
 const search = ref('')
@@ -37,22 +39,29 @@ const form = ref({
 
 const load = async () => {
   const isNewest = trackLoad()
-  const [examsRes, classesRes] = await Promise.all([
-    api.get('/exams', {
-      params: {
-        search: search.value,
-        subject: subject.value || undefined,
-        class_id: classId.value || undefined,
-        page: page.value
-      }
-    }),
-    api.get('/classes?per_page=200')
-  ])
-  if (!isNewest()) return
-  exams.value = examsRes.data.data
-  meta.value = examsRes.data
-  classes.value = classesRes.data.data
-  loaded.value = true
+  try {
+    const [examsRes, classesRes] = await Promise.all([
+      api.get('/exams', {
+        params: {
+          search: search.value,
+          subject: subject.value || undefined,
+          class_id: classId.value || undefined,
+          page: page.value
+        }
+      }),
+      api.get('/classes?per_page=200')
+    ])
+    if (!isNewest()) return
+    exams.value = examsRes.data.data
+    meta.value = examsRes.data
+    classes.value = classesRes.data.data
+    loaded.value = true
+    loadError.value = ''
+  } catch (err) {
+    // An older request failing says nothing about the list on screen
+    if (!isNewest()) return
+    loadError.value = errorMessage(err, 'Gagal memuat daftar ujian.')
+  }
 }
 
 // A changed filter or a new exam starts again from the first page
@@ -116,6 +125,7 @@ onMounted(load)
         <h1 class="section-title">Ujian</h1>
         <button type="button" class="btn" @click="showForm">Buat Ujian</button>
       </div>
+      <LoadError class="mb-3" :message="loadError" />
       <div class="grid gap-4 md:grid-cols-3">
         <input v-model="search" @input="reload" placeholder="Cari judul" class="input" />
         <input v-model="subject" @input="reload" placeholder="Mata pelajaran" class="input" />
@@ -129,7 +139,7 @@ onMounted(load)
           <p class="font-semibold text-slate-900">{{ exam.title }}</p>
           <p class="text-sm text-slate-600">{{ exam.class_name }} · {{ exam.subject }} · {{ exam.exam_date }}</p>
         </RouterLink>
-        <p v-if="!exams.length" class="text-sm text-slate-500">Belum ada ujian.</p>
+        <p v-if="loaded && !exams.length" class="text-sm text-slate-500">Belum ada ujian.</p>
       </div>
       <ListPager :meta="meta" @go="goToPage" />
     </section>

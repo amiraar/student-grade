@@ -1,11 +1,13 @@
 <script setup>
 import PageEnter from '../components/PageEnter.vue'
+import LoadError from '../components/LoadError.vue'
 import { computed, onMounted, ref } from 'vue'
-import api from '../lib/api.js'
+import api, { errorMessage } from '../lib/api.js'
 
 const stats = ref({ classes: 0, students: 0, exams: 0 })
 const recentExams = ref([])
 const loaded = ref(false)
+const loadError = ref('')
 
 // The way through the app for a teacher who has not set everything up yet
 const steps = computed(() => [
@@ -17,18 +19,22 @@ const steps = computed(() => [
 const showSteps = computed(() => loaded.value && !(stats.value.classes && stats.value.students && stats.value.exams))
 
 const load = async () => {
-  const [classesRes, examsRes, studentsRes] = await Promise.all([
-    api.get('/classes?per_page=1'),
-    api.get('/exams?per_page=5'),
-    api.get('/students?per_page=1')
-  ])
-  stats.value = {
-    classes: classesRes.data.total,
-    students: studentsRes.data.total,
-    exams: examsRes.data.total
+  try {
+    const [classesRes, examsRes, studentsRes] = await Promise.all([
+      api.get('/classes?per_page=1'),
+      api.get('/exams?per_page=5'),
+      api.get('/students?per_page=1')
+    ])
+    stats.value = {
+      classes: classesRes.data.total,
+      students: studentsRes.data.total,
+      exams: examsRes.data.total
+    }
+    recentExams.value = examsRes.data.data
+    loaded.value = true
+  } catch (err) {
+    loadError.value = errorMessage(err, 'Gagal memuat ringkasan.')
   }
-  recentExams.value = examsRes.data.data
-  loaded.value = true
 }
 
 onMounted(load)
@@ -39,6 +45,7 @@ onMounted(load)
     <section class="card p-4 md:p-8">
       <h1 class="section-title mb-2">Ringkasan Aktivitas</h1>
       <p class="text-sm text-slate-600">Pantau progres koreksi dan manajemen kelas Anda.</p>
+      <LoadError class="mt-2" :message="loadError" />
       <div class="mt-6 grid gap-4 md:grid-cols-3">
         <div class="rounded-2xl border border-slate-100 bg-slate-50 p-4">
           <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Kelas</p>
@@ -78,7 +85,7 @@ onMounted(load)
           <p class="font-semibold text-slate-900">{{ exam.title }}</p>
           <p class="text-sm text-slate-600">{{ exam.class_name }} · {{ exam.subject }} · {{ exam.exam_date }}</p>
         </RouterLink>
-        <p v-if="!recentExams.length" class="text-sm text-slate-500">Belum ada ujian.</p>
+        <p v-if="loaded && !recentExams.length" class="text-sm text-slate-500">Belum ada ujian.</p>
       </div>
     </section>
   </PageEnter>

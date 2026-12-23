@@ -1,5 +1,6 @@
 <script setup>
 import PageEnter from '../components/PageEnter.vue'
+import LoadError from '../components/LoadError.vue'
 import { onMounted, ref } from 'vue'
 import ListPager from '../components/ListPager.vue'
 import api, { errorMessage } from '../lib/api.js'
@@ -12,13 +13,23 @@ const page = ref(1)
 const search = ref('')
 const form = ref({ name: '', academic_year: '', semester: 1 })
 const error = ref('')
+const loaded = ref(false)
+const loadError = ref('')
 
 const load = async () => {
   const isNewest = trackLoad()
-  const res = await api.get('/classes', { params: { search: search.value, page: page.value } })
-  if (!isNewest()) return
-  classes.value = res.data.data
-  meta.value = res.data
+  try {
+    const res = await api.get('/classes', { params: { search: search.value, page: page.value } })
+    if (!isNewest()) return
+    classes.value = res.data.data
+    meta.value = res.data
+    loaded.value = true
+    loadError.value = ''
+  } catch (err) {
+    // An older request failing says nothing about the list on screen
+    if (!isNewest()) return
+    loadError.value = errorMessage(err, 'Gagal memuat daftar kelas.')
+  }
 }
 
 // A new search or a new class starts again from the first page
@@ -51,6 +62,7 @@ onMounted(load)
   <PageEnter class="space-y-6">
     <section class="card p-4 md:p-8">
       <h1 class="section-title mb-4">Daftar Kelas</h1>
+      <LoadError class="mb-3" :message="loadError" />
       <div class="grid gap-4 md:grid-cols-[2fr_1fr]">
         <div class="space-y-3">
           <input v-model="search" @input="reload" placeholder="Cari kelas" class="input" />
@@ -59,7 +71,7 @@ onMounted(load)
               <p class="font-semibold text-slate-900">{{ item.name }}</p>
               <p class="text-sm text-slate-600">{{ item.academic_year }} · Semester {{ item.semester }}</p>
             </RouterLink>
-            <p v-if="!classes.length" class="text-sm text-slate-500">Belum ada kelas.</p>
+            <p v-if="loaded && !classes.length" class="text-sm text-slate-500">Belum ada kelas.</p>
           </div>
           <ListPager :meta="meta" @go="goToPage" />
         </div>

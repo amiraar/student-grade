@@ -1,5 +1,6 @@
 <script setup>
 import PageEnter from '../components/PageEnter.vue'
+import LoadError from '../components/LoadError.vue'
 import { computed, onMounted, ref } from 'vue'
 import AnswerKeyFields from '../components/AnswerKeyFields.vue'
 import ScoreRules from '../components/ScoreRules.vue'
@@ -11,6 +12,7 @@ const route = useRoute()
 const router = useRouter()
 const examId = route.params.id
 const exam = ref(null)
+const loadError = ref('')
 const form = ref(null)
 const message = ref({ type: '', text: '' })
 const savedResults = ref(0) // scores that a changed key or rule would recalculate
@@ -32,24 +34,28 @@ const sectionCounts = (values) => {
 const savedCounts = ref('')
 
 const load = async () => {
-  const [examRes, resultsRes] = await Promise.all([api.get(`/exams/${examId}`), api.get(`/exams/${examId}/results`, { params: { per_page: 1 } })])
-  exam.value = examRes.data
-  savedResults.value = resultsRes.data.total
-  form.value = {
-    class_id: exam.value.class_id,
-    title: exam.value.title,
-    subject: exam.value.subject,
-    exam_date: exam.value.exam_date,
-    pg: flattenAnswers(exam.value.answer_key?.pg),
-    bs: flattenAnswers(exam.value.answer_key?.bs),
-    mj: flattenAnswers(exam.value.answer_key?.mj),
-    weight_pg: exam.value.weights?.pg ?? 0,
-    weight_bs: exam.value.weights?.bs ?? 0,
-    weight_mj: exam.value.weights?.mj ?? 0,
-    table: Array.isArray(exam.value.weights?.table) ? [...exam.value.weights.table] : null
+  try {
+    const [examRes, resultsRes] = await Promise.all([api.get(`/exams/${examId}`), api.get(`/exams/${examId}/results`, { params: { per_page: 1 } })])
+    exam.value = examRes.data
+    savedResults.value = resultsRes.data.total
+    form.value = {
+      class_id: exam.value.class_id,
+      title: exam.value.title,
+      subject: exam.value.subject,
+      exam_date: exam.value.exam_date,
+      pg: flattenAnswers(exam.value.answer_key?.pg),
+      bs: flattenAnswers(exam.value.answer_key?.bs),
+      mj: flattenAnswers(exam.value.answer_key?.mj),
+      weight_pg: exam.value.weights?.pg ?? 0,
+      weight_bs: exam.value.weights?.bs ?? 0,
+      weight_mj: exam.value.weights?.mj ?? 0,
+      table: Array.isArray(exam.value.weights?.table) ? [...exam.value.weights.table] : null
+    }
+    savedScoring.value = scoringOf(form.value)
+    savedCounts.value = sectionCounts(form.value)
+  } catch (err) {
+    loadError.value = errorMessage(err, 'Gagal memuat ujian.')
   }
-  savedScoring.value = scoringOf(form.value)
-  savedCounts.value = sectionCounts(form.value)
 }
 
 const totalQuestions = computed(() => {
@@ -132,6 +138,12 @@ onMounted(load)
         <button type="button" class="btn-danger" @click="remove">Hapus Ujian</button>
       </div>
       <p v-if="message.text" class="mt-2 text-sm" :class="message.type === 'error' ? 'text-red-600' : 'text-emerald-700'">{{ message.text }}</p>
+    </section>
+  </PageEnter>
+  <!-- Nothing of the exam could be shown: say why -->
+  <PageEnter v-else-if="loadError" class="space-y-6">
+    <section class="card p-4 md:p-8">
+      <LoadError :message="loadError" />
     </section>
   </PageEnter>
 </template>

@@ -1,13 +1,15 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import api from '../lib/api.js'
+import api, { errorMessage } from '../lib/api.js'
+import LoadError from '../components/LoadError.vue'
 import { BUBBLE_RADIUS, ID_CELL, MARKERS, MARKER_SIZE, ORIENTATION_MARK, buildLayout, countsFromKey, encodeId, idCells } from '../lib/sheet.js'
 
 const route = useRoute()
 const exam = ref(null)
 const students = ref([])
 const studentsLoaded = ref(false)
+const loadError = ref('')
 const perStudent = ref(route.query.student === 'all')
 
 const counts = computed(() => (exam.value ? countsFromKey(exam.value.answer_key) : null))
@@ -21,11 +23,15 @@ const box = (x, y, size) => ({ left: mm(x - size / 2), top: mm(y - size / 2), wi
 const square = (x, y, size) => ({ ...box(x, y, size), borderWidth: mm(size / 2) })
 
 const load = async () => {
-  const res = await api.get(`/exams/${route.params.id}`)
-  exam.value = res.data
-  const studentsRes = await api.get('/students', { params: { class_id: res.data.class_id, per_page: 200, sort: 'name', order: 'asc' } })
-  students.value = studentsRes.data.data
-  studentsLoaded.value = true
+  try {
+    const res = await api.get(`/exams/${route.params.id}`)
+    exam.value = res.data
+    const studentsRes = await api.get('/students', { params: { class_id: res.data.class_id, per_page: 200, sort: 'name', order: 'asc' } })
+    students.value = studentsRes.data.data
+    studentsLoaded.value = true
+  } catch (err) {
+    loadError.value = errorMessage(err, exam.value ? 'Gagal memuat daftar siswa.' : 'Gagal memuat ujian.')
+  }
 }
 
 onMounted(load)
@@ -36,6 +42,7 @@ onMounted(load)
     <div class="no-print mx-auto max-w-3xl space-y-3 p-4">
       <RouterLink :to="`/exams/${exam.id}`" class="btn-ghost">← Kembali</RouterLink>
       <h1 class="section-title">Lembar Jawaban: {{ exam.title }}</h1>
+      <LoadError :message="loadError" />
       <p v-if="!layout.fits" class="text-sm text-red-600">Soal terlalu banyak untuk satu halaman. Kurangi jumlah soal per ujian.</p>
       <label class="flex items-center gap-2 text-sm">
         <input v-model="perStudent" type="checkbox" />
@@ -79,6 +86,10 @@ onMounted(load)
         :style="square(cell.x, cell.y, ID_CELL.size)"
       ></div>
     </div>
+  </div>
+  <!-- The exam itself could not be loaded: say why -->
+  <div v-else-if="loadError" class="mx-auto max-w-3xl p-4">
+    <LoadError :message="loadError" />
   </div>
 </template>
 
