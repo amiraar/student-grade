@@ -1,4 +1,6 @@
 <script setup>
+import { m, useReducedMotion } from 'motion-v'
+import PageEnter from '../components/PageEnter.vue'
 import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import ListPager from '../components/ListPager.vue'
@@ -10,6 +12,7 @@ import { GRADE_RULES_TEXT } from '../../../lib/scoring.js'
 // The chart library is large: only this page downloads it
 const GradeChart = defineAsyncComponent(() => import('../components/GradeChart.vue'))
 
+const reduceMotion = useReducedMotion()
 const trackLoad = latestRequest()
 const route = useRoute()
 const examId = route.params.id
@@ -90,7 +93,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-6 fade-in">
+  <PageEnter class="space-y-6">
     <section class="card p-4 md:p-8">
       <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
@@ -119,15 +122,22 @@ onMounted(() => {
         <GradeChart :counts="gradeCounts(allResults)" />
       </div>
       <div class="mt-6 space-y-3">
-        <RouterLink
-          v-for="result in results"
+        <!-- Rows appear one after another; the delay stops growing after the tenth -->
+        <m.div
+          v-for="(result, index) in results"
           :key="result.id"
-          :to="`/grade?exam=${examId}&student=${result.student_id}`"
-          class="block rounded-2xl border border-slate-100 bg-white p-4 hover:border-amber-200"
+          :initial="{ opacity: 0, y: reduceMotion ? 0 : 6 }"
+          :animate="{ opacity: 1, y: 0 }"
+          :transition="{ delay: Math.min(index, 10) * 0.04 }"
         >
-          <p class="font-semibold text-slate-900">{{ result.student_name }}</p>
-          <p class="text-sm text-slate-600">Nilai {{ Number(result.score) }} · Grade {{ result.grade }} · {{ sectionText(result.detail) }}</p>
-        </RouterLink>
+          <RouterLink
+            :to="`/grade?exam=${examId}&student=${result.student_id}`"
+            class="block rounded-2xl border border-slate-100 bg-white p-4 hover:border-amber-200"
+          >
+            <p class="font-semibold text-slate-900">{{ result.student_name }}</p>
+            <p class="text-sm text-slate-600">Nilai {{ Number(result.score) }} · Grade {{ result.grade }} · {{ sectionText(result.detail) }}</p>
+          </RouterLink>
+        </m.div>
         <p v-if="!results.length" class="text-sm text-slate-500">Belum ada hasil.</p>
       </div>
       <ListPager :meta="meta" @go="goToPage" />
@@ -146,5 +156,5 @@ onMounted(() => {
         </div>
       </div>
     </section>
-  </div>
+  </PageEnter>
 </template>

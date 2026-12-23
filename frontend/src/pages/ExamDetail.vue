@@ -1,4 +1,5 @@
 <script setup>
+import PageEnter from '../components/PageEnter.vue'
 import { computed, onMounted, ref } from 'vue'
 import AnswerKeyFields from '../components/AnswerKeyFields.vue'
 import ScoreRules from '../components/ScoreRules.vue'
@@ -95,7 +96,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="space-y-6 fade-in" v-if="exam && form">
+  <PageEnter class="space-y-6" v-if="exam && form">
     <section class="card p-4 md:p-8">
       <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
@@ -132,5 +133,5 @@ onMounted(load)
       </div>
       <p v-if="message.text" class="mt-2 text-sm" :class="message.type === 'error' ? 'text-red-600' : 'text-emerald-700'">{{ message.text }}</p>
     </section>
-  </div>
+  </PageEnter>
 </template>

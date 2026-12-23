@@ -1,4 +1,5 @@
 <script setup>
+import PageEnter from '../components/PageEnter.vue'
 import { computed, onMounted, ref } from 'vue'
 import api from '../lib/api.js'
 
@@ -34,7 +35,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="space-y-6 fade-in">
+  <PageEnter class="space-y-6">
     <section class="card p-4 md:p-8">
       <h1 class="section-title mb-2">Ringkasan Aktivitas</h1>
       <p class="text-sm text-slate-600">Pantau progres koreksi dan manajemen kelas Anda.</p>
@@ -80,5 +81,5 @@ onMounted(load)
         <p v-if="!recentExams.length" class="text-sm text-slate-500">Belum ada ujian.</p>
       </div>
     </section>
-  </div>
+  </PageEnter>
 </template>

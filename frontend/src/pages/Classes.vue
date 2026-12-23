@@ -1,4 +1,5 @@
 <script setup>
+import PageEnter from '../components/PageEnter.vue'
 import { onMounted, ref } from 'vue'
 import ListPager from '../components/ListPager.vue'
 import api, { errorMessage } from '../lib/api.js'
@@ -47,7 +48,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="space-y-6 fade-in">
+  <PageEnter class="space-y-6">
     <section class="card p-4 md:p-8">
       <h1 class="section-title mb-4">Daftar Kelas</h1>
       <div class="grid gap-4 md:grid-cols-[2fr_1fr]">
@@ -86,5 +87,5 @@ onMounted(load)
         </div>
       </div>
     </section>
-  </div>
+  </PageEnter>
 </template>

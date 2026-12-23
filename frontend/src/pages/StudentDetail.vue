@@ -1,4 +1,5 @@
 <script setup>
+import PageEnter from '../components/PageEnter.vue'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ListPager from '../components/ListPager.vue'
@@ -69,7 +70,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="space-y-6 fade-in" v-if="detail">
+  <PageEnter class="space-y-6" v-if="detail">
     <section class="card p-4 md:p-8">
       <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
@@ -122,5 +123,5 @@ onMounted(load)
         <ListPager :meta="meta" @go="goToPage" />
       </div>
     </section>
-  </div>
+  </PageEnter>
 </template>
