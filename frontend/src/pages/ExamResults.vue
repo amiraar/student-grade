@@ -27,6 +27,9 @@ const page = ref(1)
 const search = ref('')
 const grade = ref('')
 const error = ref('')
+// Load failures, kept apart from the CSV message so starting a download does not hide them
+const examError = ref('') // the exam, its class list or the chart's results
+const listError = ref('') // the filtered results list
 const ungraded = ref([]) // students of the class without a score for this exam
 const allResults = ref(null) // every saved result of the exam, unfiltered, for the chart; null while loading
 // Kept as one array between renders: the chart redraws whenever it is handed a new one
@@ -34,17 +37,24 @@ const counts = computed(() => (allResults.value ? gradeCounts(allResults.value) 
 
 const load = async () => {
   const isNewest = trackLoad()
-  const res = await api.get(`/exams/${examId}/results`, {
-    params: {
-      search: search.value,
-      grade: grade.value || undefined,
-      per_page: 200,
-      page: page.value
-    }
-  })
-  if (!isNewest()) return
-  results.value = res.data.data
-  meta.value = res.data
+  try {
+    const res = await api.get(`/exams/${examId}/results`, {
+      params: {
+        search: search.value,
+        grade: grade.value || undefined,
+        per_page: 200,
+        page: page.value
+      }
+    })
+    if (!isNewest()) return
+    results.value = res.data.data
+    meta.value = res.data
+    listError.value = ''
+  } catch (err) {
+    // An older request failing says nothing about the list on screen
+    if (!isNewest()) return
+    listError.value = errorMessage(err, 'Gagal memuat daftar hasil.')
+  }
 }
 
 // A changed filter starts again from the first page
@@ -59,15 +69,19 @@ const goToPage = (value) => {
 }
 
 const loadExam = async () => {
-  const examRes = await api.get(`/exams/${examId}`)
-  exam.value = examRes.data
-  const [studentsRes, allResultsRes] = await Promise.all([
-    api.get('/students', { params: { class_id: examRes.data.class_id, per_page: 200, sort: 'name', order: 'asc' } }),
-    api.get(`/exams/${examId}/results`, { params: { per_page: 200 } })
-  ])
-  allResults.value = allResultsRes.data.data
-  const graded = new Set(allResultsRes.data.data.map((result) => result.student_id))
-  ungraded.value = studentsRes.data.data.filter((student) => !graded.has(student.id))
+  try {
+    const examRes = await api.get(`/exams/${examId}`)
+    exam.value = examRes.data
+    const [studentsRes, allResultsRes] = await Promise.all([
+      api.get('/students', { params: { class_id: examRes.data.class_id, per_page: 200, sort: 'name', order: 'asc' } }),
+      api.get(`/exams/${examId}/results`, { params: { per_page: 200 } })
+    ])
+    allResults.value = allResultsRes.data.data
+    const graded = new Set(allResultsRes.data.data.map((result) => result.student_id))
+    ungraded.value = studentsRes.data.data.filter((student) => !graded.has(student.id))
+  } catch (err) {
+    examError.value = errorMessage(err, 'Gagal memuat data ujian.')
+  }
 }
 
 // The list of missing students covers the whole class, so it is left out of a filtered view
@@ -113,6 +127,8 @@ onMounted(() => {
         </div>
       </div>
       <p v-if="error" class="mt-2 text-sm text-red-600">{{ error }}</p>
+      <p v-if="examError" class="mt-2 text-sm text-red-600">{{ examError }}</p>
+      <p v-if="listError" class="mt-2 text-sm text-red-600">{{ listError }}</p>
       <div class="mt-4 grid gap-3 md:grid-cols-2">
         <input v-model="search" @input="reload" placeholder="Cari siswa" class="input" />
         <select v-model="grade" @change="reload" class="input">
@@ -126,8 +142,9 @@ onMounted(() => {
       </div>
       <div class="mt-6">
         <!-- Until the results arrive the chart area keeps its height and says nothing about grades -->
-        <div v-if="counts === null" role="status" aria-label="Memuat sebaran grade" class="h-56"></div>
-        <GradeChart v-else :counts="counts" :total="allResults.length" />
+        <!-- If that load failed the message above says why, and the area stays empty -->
+        <div v-if="counts === null && !examError" role="status" aria-label="Memuat sebaran grade" class="h-56"></div>
+        <GradeChart v-else-if="counts !== null" :counts="counts" :total="allResults.length" />
       </div>
       <div class="mt-6 space-y-3">
         <!-- Rows appear one after another; the delay stops growing after the tenth -->
