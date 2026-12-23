@@ -1,6 +1,7 @@
 // Local stand-in for Vercel: serves the production build and the real api/*.js handlers,
 // routed by the real vercel.json. It never reads .env, so it cannot reach the real database.
 import http from 'node:http'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -39,11 +40,19 @@ function geminiStub(init) {
   )
 }
 
+// Database round trips made while handling one request, reported in X-E2E-Db-Round-Trips.
+// Each HTTP call to the Neon endpoint is one round trip; a transaction is one call.
+const dbRoundTrips = new AsyncLocalStorage()
+
 // Only the local proxy is reachable; any other outbound call is an error, not a real request.
 const realFetch = globalThis.fetch
 globalThis.fetch = async (input, init) => {
   const url = new URL(input?.url ?? input)
-  if (url.href === NEON_ENDPOINT) return realFetch(input, init)
+  if (url.href === NEON_ENDPOINT) {
+    const counter = dbRoundTrips.getStore()
+    if (counter) counter.count++
+    return realFetch(input, init)
+  }
   if (url.hostname === 'generativelanguage.googleapis.com') return geminiStub(init)
   throw new Error(`E2E harness blocked outbound request to ${url.host}`)
 }
@@ -119,11 +128,13 @@ const server = http.createServer(async (req, res) => {
       const headers = new Headers()
       for (const [key, value] of Object.entries(req.headers)) headers.set(key, Array.isArray(value) ? value.join(', ') : value)
       if (!headers.has('x-forwarded-for')) headers.set('x-forwarded-for', req.socket.remoteAddress || 'unknown')
-      const response = await handlers[target.fn].fetch(
-        new Request(`http://${req.headers.host}${target.url}`, { method: req.method, headers, body })
+      const counter = { count: 0 }
+      const response = await dbRoundTrips.run(counter, () =>
+        handlers[target.fn].fetch(new Request(`http://${req.headers.host}${target.url}`, { method: req.method, headers, body }))
       )
       res.statusCode = response.status
       response.headers.forEach((value, key) => res.setHeader(key, value))
+      res.setHeader('X-E2E-Db-Round-Trips', String(counter.count))
       res.end(Buffer.from(await response.arrayBuffer()))
     } catch (err) {
       // An uncaught throw in a function: Vercel answers 500 FUNCTION_INVOCATION_FAILED.
