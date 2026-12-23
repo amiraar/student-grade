@@ -1,5 +1,6 @@
 <script setup>
 import PageEnter from '../components/PageEnter.vue'
+import LoadError from '../components/LoadError.vue'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api, { errorMessage } from '../lib/api.js'
@@ -12,16 +13,21 @@ const students = ref([])
 const report = ref([])
 const form = ref(null) // set while editing
 const error = ref('')
+const loadError = ref('')
 
 const load = async () => {
-  const [detailRes, studentsRes, reportRes] = await Promise.all([
-    api.get(`/classes/${classId}`),
-    api.get(`/classes/${classId}/students`),
-    api.get(`/classes/${classId}/report`)
-  ])
-  detail.value = detailRes.data
-  students.value = studentsRes.data.data
-  report.value = reportRes.data.data
+  try {
+    const [detailRes, studentsRes, reportRes] = await Promise.all([
+      api.get(`/classes/${classId}`),
+      api.get(`/classes/${classId}/students`),
+      api.get(`/classes/${classId}/report`)
+    ])
+    detail.value = detailRes.data
+    students.value = studentsRes.data.data
+    report.value = reportRes.data.data
+  } catch (err) {
+    loadError.value = errorMessage(err, 'Gagal memuat kelas.')
+  }
 }
 
 const startEdit = () => {
@@ -119,6 +125,12 @@ onMounted(load)
           </div>
         </div>
       </div>
+    </section>
+  </PageEnter>
+  <!-- Nothing of the class could be shown: say why -->
+  <PageEnter v-else-if="loadError" class="space-y-6">
+    <section class="card p-4 md:p-8">
+      <LoadError :message="loadError" />
     </section>
   </PageEnter>
 </template>

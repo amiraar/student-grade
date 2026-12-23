@@ -1,5 +1,6 @@
 <script setup>
 import PageEnter from '../components/PageEnter.vue'
+import LoadError from '../components/LoadError.vue'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ListPager from '../components/ListPager.vue'
@@ -15,16 +16,30 @@ const page = ref(1)
 const classes = ref([])
 const form = ref(null) // set while editing
 const error = ref('')
+const loadError = ref('') // the student
+const resultsError = ref('') // their scores
+const resultsLoaded = ref(false)
 
 const loadResults = async () => {
-  const res = await api.get(`/students/${studentId}/results`, { params: { per_page: 200, page: page.value } })
-  results.value = res.data.data
-  meta.value = res.data
+  try {
+    const res = await api.get(`/students/${studentId}/results`, { params: { per_page: 200, page: page.value } })
+    results.value = res.data.data
+    meta.value = res.data
+    resultsLoaded.value = true
+    resultsError.value = ''
+  } catch (err) {
+    resultsError.value = errorMessage(err, 'Gagal memuat riwayat nilai.')
+  }
 }
 
 const load = async () => {
-  const detailRes = await api.get(`/students/${studentId}`)
-  detail.value = detailRes.data
+  try {
+    const detailRes = await api.get(`/students/${studentId}`)
+    detail.value = detailRes.data
+  } catch (err) {
+    loadError.value = errorMessage(err, 'Gagal memuat siswa.')
+    return
+  }
   await loadResults()
 }
 
@@ -113,15 +128,22 @@ onMounted(load)
 
       <div class="mt-6">
         <h2 class="text-lg font-semibold mb-3">Riwayat Nilai</h2>
+        <LoadError class="mb-3" :message="resultsError" />
         <div class="space-y-3">
           <div v-for="result in results" :key="result.id" class="rounded-2xl border border-slate-100 bg-white p-4">
             <p class="font-semibold text-slate-900">{{ result.exam_title }}</p>
             <p class="text-sm text-slate-600">{{ result.subject }} · {{ result.exam_date }} · Nilai {{ result.score }}</p>
           </div>
-          <p v-if="!results.length" class="text-sm text-slate-500">Belum ada nilai.</p>
+          <p v-if="resultsLoaded && !results.length" class="text-sm text-slate-500">Belum ada nilai.</p>
         </div>
         <ListPager :meta="meta" @go="goToPage" />
       </div>
+    </section>
+  </PageEnter>
+  <!-- Nothing of the student could be shown: say why -->
+  <PageEnter v-else-if="loadError" class="space-y-6">
+    <section class="card p-4 md:p-8">
+      <LoadError :message="loadError" />
     </section>
   </PageEnter>
 </template>

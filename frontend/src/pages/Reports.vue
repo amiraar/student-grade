@@ -1,5 +1,6 @@
 <script setup>
 import PageEnter from '../components/PageEnter.vue'
+import LoadError from '../components/LoadError.vue'
 import { onMounted, ref } from 'vue'
 import api, { downloadFile, errorMessage } from '../lib/api.js'
 
@@ -8,10 +9,15 @@ const classId = ref('')
 const academicYear = ref('')
 const semester = ref('')
 const error = ref('')
+const loadError = ref('')
 
 const load = async () => {
-  const res = await api.get('/classes?per_page=200')
-  classes.value = res.data.data
+  try {
+    const res = await api.get('/classes?per_page=200')
+    classes.value = res.data.data
+  } catch (err) {
+    loadError.value = errorMessage(err, 'Gagal memuat daftar kelas.')
+  }
 }
 
 const exportCsv = async () => {
@@ -34,6 +40,7 @@ onMounted(load)
   <PageEnter class="space-y-6">
     <section class="card p-4 md:p-8">
       <h1 class="section-title mb-4">Laporan</h1>
+      <LoadError class="mb-3" :message="loadError" />
       <div class="grid gap-3 md:grid-cols-3">
         <select v-model="classId" class="input">
           <option value="">Pilih kelas</option>

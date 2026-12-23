@@ -1,5 +1,6 @@
 <script setup>
 import PageEnter from '../components/PageEnter.vue'
+import LoadError from '../components/LoadError.vue'
 import { onMounted, ref } from 'vue'
 import ListPager from '../components/ListPager.vue'
 import api, { errorMessage } from '../lib/api.js'
@@ -9,6 +10,7 @@ const trackLoad = latestRequest()
 const students = ref([])
 const classes = ref([])
 const loaded = ref(false)
+const loadError = ref('')
 const meta = ref({})
 const page = ref(1)
 const search = ref('')
@@ -25,23 +27,30 @@ const importMessage = ref({ type: '', text: '' })
 
 const load = async () => {
   const isNewest = trackLoad()
-  const [studentsRes, classesRes] = await Promise.all([
-    api.get('/students', {
-      params: {
-        search: search.value,
-        class_id: classId.value || undefined,
-        academic_year: academicYear.value || undefined,
-        semester: semester.value || undefined,
-        page: page.value
-      }
-    }),
-    api.get('/classes?per_page=200')
-  ])
-  if (!isNewest()) return
-  students.value = studentsRes.data.data
-  meta.value = studentsRes.data
-  classes.value = classesRes.data.data
-  loaded.value = true
+  try {
+    const [studentsRes, classesRes] = await Promise.all([
+      api.get('/students', {
+        params: {
+          search: search.value,
+          class_id: classId.value || undefined,
+          academic_year: academicYear.value || undefined,
+          semester: semester.value || undefined,
+          page: page.value
+        }
+      }),
+      api.get('/classes?per_page=200')
+    ])
+    if (!isNewest()) return
+    students.value = studentsRes.data.data
+    meta.value = studentsRes.data
+    classes.value = classesRes.data.data
+    loaded.value = true
+    loadError.value = ''
+  } catch (err) {
+    // An older request failing says nothing about the list on screen
+    if (!isNewest()) return
+    loadError.value = errorMessage(err, 'Gagal memuat data siswa.')
+  }
 }
 
 // A changed filter or a new student starts again from the first page
@@ -118,6 +127,7 @@ onMounted(load)
         <h1 class="section-title">Data Siswa</h1>
         <button type="button" class="btn" @click="showForm">Tambah Siswa</button>
       </div>
+      <LoadError class="mb-3" :message="loadError" />
       <p v-if="loaded && !classes.length" class="mb-3 text-sm text-amber-700">
         Belum ada kelas. Buat dulu di menu <RouterLink to="/classes" class="font-semibold underline">Kelas</RouterLink>.
       </p>
@@ -141,7 +151,7 @@ onMounted(load)
             <p class="text-sm text-slate-600">NIS: {{ student.nis }} · {{ student.class_name }}</p>
           </div>
         </div>
-        <p v-if="!students.length" class="text-sm text-slate-500">Belum ada siswa.</p>
+        <p v-if="loaded && !students.length" class="text-sm text-slate-500">Belum ada siswa.</p>
       </div>
       <ListPager :meta="meta" @go="goToPage" />
     </section>

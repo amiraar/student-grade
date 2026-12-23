@@ -1,5 +1,6 @@
 <script setup>
 import PageEnter from '../components/PageEnter.vue'
+import LoadError from '../components/LoadError.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import api, { errorMessage as getError } from '../lib/api.js'
@@ -36,6 +37,8 @@ const studentId = ref('')
 const fileInput = ref(null)
 const busy = ref('')
 const errorMessage = ref('')
+// Load failures, kept apart from errorMessage, which picking a student clears
+const loadError = ref('')
 const batch = ref([]) // one row per uploaded photo
 const review = ref(null) // { studentId, items, quick, snapshot, score, grade, source, saved }
 // From a link such as /grade?exam=1&student=2: applied once the lists they belong to are loaded
@@ -107,9 +110,14 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnloa
 
 onMounted(async () => {
   window.addEventListener('beforeunload', warnBeforeUnload)
-  const res = await api.get('/classes?per_page=200')
-  classes.value = res.data.data
-  classesLoaded.value = true
+  try {
+    const res = await api.get('/classes?per_page=200')
+    classes.value = res.data.data
+    classesLoaded.value = true
+  } catch (err) {
+    loadError.value = getError(err, 'Gagal memuat daftar kelas.')
+    return
+  }
 
   const examFromLink = Number(route.query.exam)
   if (!examFromLink) return
@@ -130,11 +138,18 @@ guardedWatch(classId, async () => {
   students.value = []
   exams.value = []
   examsLoaded.value = false
+  loadError.value = ''
   if (!classId.value) return
-  const [studentsRes, examsRes] = await Promise.all([
-    api.get('/students', { params: { class_id: classId.value, per_page: 200, sort: 'name', order: 'asc' } }),
-    api.get('/exams', { params: { class_id: classId.value, per_page: 200 } })
-  ])
+  let studentsRes, examsRes
+  try {
+    ;[studentsRes, examsRes] = await Promise.all([
+      api.get('/students', { params: { class_id: classId.value, per_page: 200, sort: 'name', order: 'asc' } }),
+      api.get('/exams', { params: { class_id: classId.value, per_page: 200 } })
+    ])
+  } catch (err) {
+    if (isNewest()) loadError.value = getError(err, 'Gagal memuat siswa dan ujian kelas ini.')
+    return
+  }
   if (!isNewest()) return
   students.value = studentsRes.data.data
   exams.value = examsRes.data.data
@@ -154,11 +169,18 @@ guardedWatch(examId, async () => {
   batch.value = []
   review.value = null
   if (!examId.value) return
-  const [examRes, resultsRes] = await Promise.all([
-    api.get(`/exams/${examId.value}`),
-    api.get(`/exams/${examId.value}/results`, { params: { per_page: 200 } })
-  ])
+  let examRes, resultsRes
+  try {
+    ;[examRes, resultsRes] = await Promise.all([
+      api.get(`/exams/${examId.value}`),
+      api.get(`/exams/${examId.value}/results`, { params: { per_page: 200 } })
+    ])
+  } catch (err) {
+    if (isNewest()) loadError.value = getError(err, 'Gagal memuat ujian ini.')
+    return
+  }
   if (!isNewest()) return
+  loadError.value = ''
   exam.value = examRes.data
   results.value = Object.fromEntries(resultsRes.data.data.map((r) => [r.student_id, r]))
   if (linked.student && students.value.some((s) => s.id === linked.student)) studentId.value = linked.student
@@ -380,6 +402,7 @@ function nextStudent() {
   <PageEnter class="space-y-6">
     <section class="card p-4 md:p-8">
       <h1 class="section-title mb-4">Koreksi Lembar Jawaban</h1>
+      <LoadError class="mb-3" :message="loadError" />
       <p v-if="classesLoaded && !classes.length" class="mb-3 text-sm text-amber-700">
         Belum ada kelas. Buat dulu di menu <RouterLink to="/classes" class="font-semibold underline">Kelas</RouterLink>.
       </p>
